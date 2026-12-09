@@ -90,8 +90,24 @@ To send email *and* log to a sheet or GHL, use `LEAD_DESTINATIONS=email,webhook`
 - The choice is stored in `localStorage` for about six months.
 - **Cookie settings** at the foot of the page reopens the banner. Rejecting after accepting tells the Pixel to revoke consent.
 - With `NEXT_PUBLIC_META_PIXEL_ID` set (digits only) and consent given, the Pixel loads and sends **PageView**.
-- A successful enquiry sends **Lead** with `content_name` set to the concern and `eventID` set to the lead ID. That ID is also in the lead record, so a later server-side (Conversions API) event can be de-duplicated against it.
+- A successful enquiry sends **Lead** with `content_name` set to the concern and `eventID` set to the lead ID. That ID is also in the lead record and is the server-side (Conversions API) event ID, so Meta counts the lead once.
 - `META_DOMAIN_VERIFICATION` adds the `facebook-domain-verification` meta tag that Business Manager asks for.
+
+## Meta Conversions API (server-side Lead)
+
+The browser Pixel misses some leads: ad blockers, browser privacy settings and some in-app browsers stop it. With `META_CAPI_ACCESS_TOKEN` set, the server also sends every Lead straight to Meta (`lib/meta-conversions.ts`), so Meta still learns which ads bring enquiries.
+
+- **Counted once.** The server event uses the lead ID as its `event_id`, the same ID the Pixel sends as `eventID`, so Meta keeps one Lead when both arrive.
+- **Same consent rule.** The form sends the visitor's cookie choice, and the server only sends the event when it is "granted". A visitor who rejected or ignored the banner sends nothing to Meta, from the browser or the server.
+- **Better matching.** The event carries the mobile (as 44…), email, first and last name and country, each SHA-256 hashed as Meta requires, plus the visitor's IP address, user agent, the Pixel's `_fbp` cookie and the ad click ID (`_fbc`, or rebuilt from the `fbclid` the visit landed with). Personal details are never sent unhashed and never logged.
+- **Never blocks the lead.** It runs after the visitor sees the success message (`after()`), only once the lead has reached GHL or email. A failure is logged as `[meta] Conversions API rejected lead <id>` with Meta's error and trace ID; a success as `[meta] Conversions API received lead <id>`.
+
+Setup:
+
+1. In Events Manager, open the Pixel → **Settings** → **Conversions API** → **Generate access token**.
+2. Set `META_CAPI_ACCESS_TOKEN` in Vercel (Production, as a Secret) and redeploy. The Pixel ID is the same `NEXT_PUBLIC_META_PIXEL_ID`.
+3. To test, copy the code from **Test events** into `META_CAPI_TEST_EVENT_CODE`, redeploy, accept cookies on the live page and submit a test enquiry. Test events should show **Lead** twice, once from the browser and once from the server, marked as deduplicated. Then remove the test code and redeploy, or every server event keeps going to Test events only.
+4. After a few days, **Overview → Lead** shows the event match quality and how many events came from the server.
 
 The Results block can also be hidden for Meta traffic (any `utm_source` of facebook, fb, instagram, ig or meta, or an `fbclid`) by setting `hideResultsForMeta: true` in the concern's content file. The proxy then serves a prebuilt version without it.
 

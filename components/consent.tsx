@@ -14,7 +14,8 @@ const STORAGE_KEY = "cookie-consent"
 const MAX_AGE_MS = 1000 * 60 * 60 * 24 * 182 // ask again after about six months
 const listeners = new Set<() => void>()
 
-function readConsent(): Consent {
+/** The visitor's stored choice (browser only) */
+export function readConsent(): Consent {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return "unset"

@@ -1,9 +1,17 @@
 "use server"
 
+import { cookies, headers } from "next/headers"
+import { after } from "next/server"
+
 import { getConcern, site } from "@/content"
 import { enquirySchema, errorSummary, fieldErrors } from "@/lib/enquiry-schema"
 import { readValues, type EnquiryState } from "@/lib/enquiry-values"
-import { deliverLead, readHiddenFields } from "@/lib/leads"
+import { deliverLead, readHiddenFields, type Lead } from "@/lib/leads"
+import {
+  metaConversionsEnabled,
+  sendLeadToMeta,
+  type MetaBrowserContext,
+} from "@/lib/meta-conversions"
 
 export async function submitEnquiry(
   _previous: EnquiryState,
@@ -45,7 +53,7 @@ export async function submitEnquiry(
   )
 
   const leadId = crypto.randomUUID()
-  const { ok } = await deliverLead({
+  const lead: Lead = {
     ...parsed.data,
     ...readHiddenFields(formData),
     leadId,
@@ -53,7 +61,8 @@ export async function submitEnquiry(
     clinic: site.clinic.name,
     concernPage: page.concern,
     fromPrice: prices.length ? Math.min(...prices) : undefined,
-  })
+  }
+  const { ok } = await deliverLead(lead)
 
   if (!ok) {
     return {
@@ -65,10 +74,39 @@ export async function submitEnquiry(
     }
   }
 
+  // Tell Meta about the lead from the server too, after the visitor has their
+  // answer. Only with cookie consent, the same rule as the browser Pixel.
+  if (formData.get("consent") === "granted" && metaConversionsEnabled()) {
+    const browser = await readBrowserContext()
+    after(() => sendLeadToMeta(lead, browser))
+  }
+
   return {
     status: "success",
     firstName: parsed.data.name.split(/\s+/)[0],
     mobile: parsed.data.mobile,
     leadId,
+  }
+}
+
+/** The visitor's browser details Meta uses to match the lead to an ad click */
+async function readBrowserContext(): Promise<MetaBrowserContext> {
+  const [headerList, cookieStore] = await Promise.all([headers(), cookies()])
+  const forwarded = headerList.get("x-forwarded-for")?.split(",")[0]?.trim()
+  let sourceUrl: string | undefined
+  try {
+    const referer = new URL(headerList.get("referer") ?? "")
+    if (referer.protocol === "https:" || referer.protocol === "http:") {
+      sourceUrl = referer.href.slice(0, 1000)
+    }
+  } catch {
+    // No referer: Meta accepts the event without a source URL
+  }
+  return {
+    ip: forwarded || headerList.get("x-real-ip") || undefined,
+    userAgent: headerList.get("user-agent")?.slice(0, 500) || undefined,
+    fbp: cookieStore.get("_fbp")?.value,
+    fbc: cookieStore.get("_fbc")?.value,
+    sourceUrl,
   }
 }

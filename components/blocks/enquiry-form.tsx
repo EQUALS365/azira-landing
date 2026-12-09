@@ -50,6 +50,7 @@ import {
 } from "@/lib/enquiry-values"
 import { readAdGroup, rememberVisitTracking } from "@/lib/tracking"
 import { trackGoogleAdsLead } from "@/components/google-ads"
+import { readConsent } from "@/components/consent"
 import { trackLead } from "@/components/meta-pixel"
 import { cn } from "@/lib/utils"
 
@@ -114,7 +115,8 @@ async function sendEnquiry(
 
 /**
  * The page is static, so the ad's tracking comes from the browser: the
- * visit's stored values (gclid, fbclid, UTMs, landing page) plus this URL.
+ * visit's stored values (gclid, fbclid, UTMs, landing page) plus this URL,
+ * and the visitor's cookie choice.
  */
 function withTracking(data: FormData) {
   for (const [key, value] of Object.entries(rememberVisitTracking())) {
@@ -124,6 +126,8 @@ function withTracking(data: FormData) {
   if (adGroup) data.set("adGroup", adGroup)
   // Host and path, so leads from each treatment subdomain stay distinct
   data.set("page", window.location.host + window.location.pathname)
+  // The server tells Meta about the lead only if the visitor accepted cookies
+  data.set("consent", readConsent())
   return data
 }
 

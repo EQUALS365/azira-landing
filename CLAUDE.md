@@ -69,6 +69,7 @@ Next.js 16.4 (App Router), React 19.3, TypeScript, Tailwind CSS v4, shadcn/ui, Z
 - **Consent, Meta and Google Ads**:
   - `components/consent.tsx` is a first-party banner: equal Reject and Accept, a choice stored for about six months, and "Cookie settings" in the footer to change it.
   - `components/meta-pixel.tsx` loads the Pixel from `NEXT_PUBLIC_META_PIXEL_ID` only after Accept. It sends PageView on load, and Lead on a successful enquiry with the lead ID as `eventID`.
+  - With `META_CAPI_ACCESS_TOKEN` set, the Server Action also sends the Lead through Meta's Conversions API (`lib/meta-conversions.ts`), after the response (`after()`), with the same lead ID as `event_id` so Meta deduplicates it, hashed contact details for matching, and only when the form reports cookie consent.
   - `META_DOMAIN_VERIFICATION` adds the domain-verification meta tag.
   - `components/google-ads.tsx` loads gtag.js from `NEXT_PUBLIC_GOOGLE_ADS_ID` only after Accept, and sends the Lead conversion (`NEXT_PUBLIC_GOOGLE_ADS_LEAD_LABEL`) on a successful enquiry with the lead ID as `transaction_id`. Reject sends a consent update denying ad storage.
   - Environment variables are listed in `.env.example`.
