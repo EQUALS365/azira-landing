@@ -1,5 +1,5 @@
 import type { ValidEnquiry } from "@/lib/enquiry-schema"
-import { TRACKING_KEYS, type Tracking } from "@/lib/tracking"
+import { MAX_LENGTH, TRACKING_KEYS, type Tracking } from "@/lib/tracking"
 
 /** A validated enquiry with everything needed to trace it to its advert */
 export type Lead = ValidEnquiry & {
@@ -22,7 +22,7 @@ export function readHiddenFields(formData: FormData) {
       .slice(0, max)
   const tracking: Tracking = {}
   for (const key of [...TRACKING_KEYS, "landing_page"] as const) {
-    const value = get(key)
+    const value = get(key, MAX_LENGTH[key])
     if (value) tracking[key] = value
   }
   return {

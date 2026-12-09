@@ -20,15 +20,23 @@ export const AD_GROUP_PARAM = "h"
 
 const VISIT_KEY = "visit-tracking"
 
-function clean(value: string | null | undefined) {
-  // Cap length so a crafted URL can't bloat the form or the CRM record
-  return value?.trim().slice(0, 200) || undefined
+/**
+ * Length caps, so a crafted URL can't bloat the form or the CRM record. Meta's
+ * click IDs and the landing URL (long campaign names) need more room, and a
+ * cut click ID can't be matched to its ad.
+ */
+export const MAX_LENGTH: Partial<Record<TrackingKey | "landing_page", number>> =
+  { fbclid: 500, gclid: 500, landing_page: 1000 }
+const DEFAULT_MAX = 200
+
+function clean(value: string | null | undefined, max = DEFAULT_MAX) {
+  return value?.trim().slice(0, max) || undefined
 }
 
 export function readTracking(params: URLSearchParams): Tracking {
   const tracking: Tracking = {}
   for (const key of TRACKING_KEYS) {
-    const value = clean(params.get(key))
+    const value = clean(params.get(key), MAX_LENGTH[key])
     if (value) tracking[key] = value
   }
   return tracking
@@ -53,7 +61,10 @@ export function rememberVisitTracking(): Tracking {
   const visit: Tracking = {
     landing_page:
       stored.landing_page ??
-      clean(window.location.pathname + window.location.search),
+      clean(
+        window.location.pathname + window.location.search,
+        MAX_LENGTH.landing_page
+      ),
     ...stored,
     // A new ad click in the same visit wins over older values
     ...fromUrl,
